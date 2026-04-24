@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+authors:
+  - family-names: "Иванов"
+    given-names: "Иван"
+title: "Название вашего проекта"
+version: 1.0.0
+date-released: 2026-04-24
+url: "https://github.com/user/project"
