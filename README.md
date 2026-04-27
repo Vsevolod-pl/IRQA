@@ -1,154 +1,716 @@
-# DEAR: Dataset for Evaluating the Aesthetics of Rendering - Code Repository
+# DEAR: Dataset for Evaluating the Aesthetics of Rendering — Code Repository
 
 [![Hugging Face Dataset](https://img.shields.io/badge/Hugging%20Face-Dataset-%23FFD21E?logo=huggingface)](https://huggingface.co/datasets/vsevolodpl/DEAR)
 [![arXiv](https://img.shields.io/badge/arXiv-2512.05209-b31b1b.svg)](https://arxiv.org/abs/2512.05209)
 
 ## Overview
-This repository contains the evaluation code for the **DEAR (Dataset for Evaluating the Aesthetics of Rendering)** benchmark. The code enables:
-1. Conversion of raw dataset markup into standardized evaluation format
-2. Comprehensive benchmarking of aesthetic rendering evaluation models
-3. Reproduction of results from our paper with a 100-image sample dataset
 
-## Repository Structure
-```
-├── README.md
-├── Calculate_features.py         # Converts raw markup to evaluation-ready CSV
-├── run_all.py                    # Main evaluation script for all models
-├── sample.csv                    # Pre-processed sample dataset (output from Calculate_features.py)
-├── requirements.txt              # Python dependencies
-├── eval_nn_models.py             # Evaluation script for neural models
-├── eval_simple_models.py         # Evaluation script for linear regression and random forest
-├── eval_sota_metrics.py          # Evaluation script for SotA models from other papers
-├── mydatasets.py
-├── NN_helper_functions.py
-├── utils.py
-├── LARIQA/
-├── mymodels/
-│   └── weights/
-└── sample_dataset/              # Sample dataset folder
-    ├── categories.txt
-    ├── raw_markup.tsv           # Raw markup sample
-    ├── adobe5k_metadata/
-    │   ├── tiff16_a/
-    │   ├── tiff16_b/
-    │   ├── tiff16_c/
-    │   ├── tiff16_d/
-    │   └── tiff16_e/
-    └── images/
-        ├── original/
-        ├── tiff16_a/
-        ├── tiff16_b/
-        ├── tiff16_c/
-        ├── tiff16_d/
-        └── tiff16_e/
-```
-## Dataset Overview
+This repository contains the full pipeline for the **DEAR** benchmark — from generating
+crowdsourcing annotation tasks, through model training, to evaluation and analysis.
 
-This sample contains **100 scenes** (600 total images) with **pairwise human preference annotations** collected through large-scale crowdsourcing. Each scene is rendered in **6 distinct styles**:
+The dataset consists of pairwise human preference annotations on the MIT-Adobe FiveK dataset:
+each of ~5 000 scenes was rendered in **6 styles** (Expert A–E + Adobe auto "original")
+and human annotators indicated which of each pair they preferred.
 
-- **Style A-E**: Five different photographer-specific renderings (Expert A through Expert E from the original MIT-Adobe FiveK dataset)
-- **Neutral**: Adobe Photoshop auto mode rendering (serves as a baseline/reference style)
+---
 
-Each pair of renderings for the same scene was evaluated by multiple human annotators who indicated which version they preferred or if they considered them equally appealing. This rich preference data enables training models to predict aesthetic preferences across different rendering styles.
+## Quick start: evaluate models on the sample dataset
 
-|style a|style b|style c|style d|style e|neutral|
-|-------|-------|-------|-------|-------|-------|
-|<img src="./sample_dataset/images/tiff16_a/a2031-WP_CRW_5715.jpeg">|<img src="./sample_dataset/images/tiff16_b/a2031-WP_CRW_5715.jpeg">|<img src="./sample_dataset/images/tiff16_c/a2031-WP_CRW_5715.jpeg">|<img src="./sample_dataset/images/tiff16_d/a2031-WP_CRW_5715.jpeg">|<img src="./sample_dataset/images/tiff16_e/a2031-WP_CRW_5715.jpeg">|<img src="./sample_dataset/images/original/a2031-WP_CRW_5715.jpeg">|
-|<img src="./sample_dataset/images/tiff16_a/a3214-KE_-8375.jpeg">|<img src="./sample_dataset/images/tiff16_b/a3214-KE_-8375.jpeg">|<img src="./sample_dataset/images/tiff16_c/a3214-KE_-8375.jpeg">|<img src="./sample_dataset/images/tiff16_d/a3214-KE_-8375.jpeg">|<img src="./sample_dataset/images/tiff16_e/a3214-KE_-8375.jpeg">|<img src="./sample_dataset/images/original/a3214-KE_-8375.jpeg">|
-|<img src="./sample_dataset/images/tiff16_a/a0196-2004-01-25 13-34-10 CRW_3079.jpeg">|<img src="./sample_dataset/images/tiff16_b/a0196-2004-01-25 13-34-10 CRW_3079.jpeg">|<img src="./sample_dataset/images/tiff16_c/a0196-2004-01-25 13-34-10 CRW_3079.jpeg">|<img src="./sample_dataset/images/tiff16_d/a0196-2004-01-25 13-34-10 CRW_3079.jpeg">|<img src="./sample_dataset/images/tiff16_e/a0196-2004-01-25 13-34-10 CRW_3079.jpeg">|<img src="./sample_dataset/images/original/a0196-2004-01-25 13-34-10 CRW_3079.jpeg">|
-|<img src="./sample_dataset/images/tiff16_a/a0036-jn_2007_05_05__183.jpeg">|<img src="./sample_dataset/images/tiff16_b/a0036-jn_2007_05_05__183.jpeg">|<img src="./sample_dataset/images/tiff16_c/a0036-jn_2007_05_05__183.jpeg">|<img src="./sample_dataset/images/tiff16_d/a0036-jn_2007_05_05__183.jpeg">|<img src="./sample_dataset/images/tiff16_e/a0036-jn_2007_05_05__183.jpeg">|<img src="./sample_dataset/images/original/a0036-jn_2007_05_05__183.jpeg">|
-|<img src="./sample_dataset/images/tiff16_a/a3308-Ja_Pe-23.jpeg">|<img src="./sample_dataset/images/tiff16_b/a3308-Ja_Pe-23.jpeg">|<img src="./sample_dataset/images/tiff16_c/a3308-Ja_Pe-23.jpeg">|<img src="./sample_dataset/images/tiff16_d/a3308-Ja_Pe-23.jpeg">|<img src="./sample_dataset/images/tiff16_e/a3308-Ja_Pe-23.jpeg">|<img src="./sample_dataset/images/original/a3308-Ja_Pe-23.jpeg">|
-|<img src="./sample_dataset/images/tiff16_a/a0742-IMG_2429.jpeg">|<img src="./sample_dataset/images/tiff16_b/a0742-IMG_2429.jpeg">|<img src="./sample_dataset/images/tiff16_c/a0742-IMG_2429.jpeg">|<img src="./sample_dataset/images/tiff16_d/a0742-IMG_2429.jpeg">|<img src="./sample_dataset/images/tiff16_e/a0742-IMG_2429.jpeg">|<img src="./sample_dataset/images/original/a0742-IMG_2429.jpeg">|
-
-### Key Features
-
-- **Human-centered evaluation**: Captures nuanced aesthetic preferences rather than technical distortions
-- **Multiple rendering styles**: Six distinct interpretations per scene allow for fine-grained preference analysis
-- **Expert vs. automated rendering**: Comparison between professional photographer styles and Adobe's auto mode
-- **Diverse content**: Scenes span portraits, landscapes, food, animals, night photography, and general vernacular subjects
-
-### Metadata
-
-Each image includes comprehensive metadata extracted from the original TIFF XMP data, including:
-
-- **Technical parameters**: Exposure settings, white balance, contrast, saturation, and tone curve adjustments
-- **Rendering information**: Software version, processing history, and renderer identifiers
-- **Content categories**: Auto-generated scene classifications (people, animals, food, night scenes, etc.)
-- **Image properties**: Dimensions, color profiles, and format specifications
-- **Source information**: Original filename, capture device, and photographer attribution
-
-## Evaluation of models
-
-### Prerequisites
-Install dependecies:
 ```bash
 pip install -r requirements.txt
+
+# (Optional) re-generate the processed CSV from raw markup:
+python 2_preprocessing/calculate_features.py \
+  --markup       sample_dataset/raw_markup.tsv \
+  --dataset_path sample_dataset/images/ \
+  --version_name sample
+
+# Run all models and print the results table:
+python 4_evaluation/run_all.py \
+  --markup       sample.csv \
+  --dataset_path sample_dataset/images/ \
+  --device       cpu        # or cuda:0
 ```
 
-### Step 1 (optional): Prepare Dataset Markup
-Run from the root of the repository.
-Convert raw human preference annotations into evaluation-ready format:
+---
+
+## Repository structure
+
+```
+.
+├── utils.py                          # Shared utilities (metrics, BT scores, vote loading)
+├── mydatasets.py                     # PyTorch dataset classes
+├── mymodels/                         # Neural model architectures + trained weights
+│   └── weights/                      # .pth / .pkl weight files (download from HuggingFace)
+│
+├── 1_data_preparation/               # Stage 1 — raw data setup
+│   ├── create_annotation_tasks.py    # Generate pairwise TSV task files
+│   ├── select_best_sliders.py        # Pick best-rated slider value per image
+│   ├── downscale_images.py           # Resize images for storage/display
+│   └── create_public_subset.py       # Extract a balanced N-scene public subset
+│
+├── 2_preprocessing/                  # Stage 2 — feature extraction
+│   ├── calculate_features.py         # Raw TSV markup → processed CSV with image features
+│   └── blip_tagging.py               # VQA scene content tagging using BLIP
+│
+├── 3_training/                       # Stage 3 — model training
+│   ├── train_nn.py                   # Train Siamese/Stacked neural models
+│   ├── train_simple_models.py        # Train LinReg / RandomForest on image+XMP features
+│   ├── train_clip_linreg.py          # Train CLIP ViT-B/32 + LinearRegression
+│   ├── find_best_epoch.py            # Find the best checkpoint by validation metric
+│   ├── NN_helper_functions.py        # Tester class (evaluation loop)
+│   └── NN_train_funcs.py             # train_loop, train_step, save_checkpoint
+│
+├── 4_evaluation/                     # Stage 4 — benchmarking
+│   ├── run_all.py                    # Run all models; print results table
+│   ├── eval_nn_models.py             # Neural model evaluation
+│   ├── eval_simple_models.py         # LinReg / RandomForest evaluation
+│   └── eval_sota_metrics.py          # SOTA IQA metrics (PIQE, BRISQUE, LIQE, …)
+│
+└── 5_analysis/                       # Stage 5 — dataset and annotation analysis
+    ├── mean_winrate.py               # Mean win rate per rendering style
+    ├── vote_distribution.py          # Vote and MOS distribution plots
+    ├── bootstrapping.py              # Inter-annotator agreement via bootstrapping
+    ├── estimate_max_accuracy.py      # Human-level accuracy ceiling estimate
+    ├── approximate_bt_scores.py      # Bradley-Terry absolute quality scores
+    ├── em_vote_estim.py              # EM algorithm for annotator reliability estimation
+    ├── feature_correlations.py       # Feature correlation heatmap + per-feature accuracy
+    ├── plot_rank_histograms.py       # 2D rank histograms for slider experiments
+    └── slider_study/
+        ├── sliders_frequency.py      # How often each Lightroom slider is changed
+        ├── feature_importance.py     # Per-category radar charts of slider importance
+        └── edits_vs_winrate.py       # Correlation: number of edits vs win rate
+```
+
+---
+
+## Stage 1 — Data preparation
+
+### `create_annotation_tasks.py`
+
+Generates a Toloka-compatible TSV with all C(n_styles, 2) pairwise comparisons per scene,
+plus attention-check rows (identical image pairs marked `GOLDEN:result=BOTH`).
+
+```
+--images_dir   DIR    Folder with one subfolder per rendering style
+--base_url     URL    Public URL prefix for the storage bucket
+--output       FILE   Output TSV path
+--original_url URL    (optional) separate URL prefix for the "original" style
+```
+
 ```bash
-python Calculate_features.py \
-  --markup=./sample_dataset/raw_markup.tsv \
-  --dataset_path=./sample_dataset/images/ \
-  --version_name=sample
+python 1_data_preparation/create_annotation_tasks.py \
+  --images_dir /path/to/batch/ \
+  --base_url   https://your-storage.com/batch \
+  --output     tasks/batch_1_tasks.tsv
 ```
-**Arguments:**
-- `--markup`: Path to raw TSV markup file containing human preferences
-- `--dataset_path`: Directory containing rendering pair images
-- `--version_name`: Prefix for output CSV filename (e.g., "sample" → `sample.csv`)
 
-**Output:** `sample.csv` containing processed dataset ready for evaluation.
+---
 
-### Step 2: Run Model Evaluation
-Run from the root of the repository.
-Benchmark all models against human preferences:
+### `select_best_sliders.py`
+
+After collecting annotations for single-parameter slider experiments (contrast, exposure, etc.),
+finds the best-rated parameter value per image and copies those images to an output folder.
+
+```
+--markup     FILE   Toloka result TSV from a slider experiment
+--images_dir DIR    Folder with one subfolder per slider value
+--output_dir DIR    Where to copy the best-rated images
+--max_size   INT    (optional) copy only the top-N images
+```
+
 ```bash
-python run_all.py \
-  --markup=./sample.csv \
-  --dataset_path=./sample_dataset/images/
+python 1_data_preparation/select_best_sliders.py \
+  --markup     results/contrast_exp_results.tsv \
+  --images_dir experiments/contrast_9/ \
+  --output_dir best_contrast_images/
 ```
-**Arguments:**
-- `--markup`: Path to processed CSV file from Step 1
-- `--dataset_path`: Directory containing folders with renders of images
-- `-P`, `--preload`: preload images to the RAM for faster evaluation
-- `--device`: Device to use (e.g., cuda:0, cpu)
 
-## Evaluation Results
-Running `run_all.py` produces the following metrics table comparing model performance:
+---
 
-| Model                            | Accuracy | Spearman | Kendall | Top 1 Accuracy |
-|----------------------------------|----------|----------|---------|---------------|
-| Siamese Resnet50                 | 0.800678 | 0.723429 | 0.621333| 0.48          |
-| Siamese Resnet152                | 0.814237 | 0.748000 | 0.637333| 0.61          |
-| Siamese MobileNetV2              | 0.879322 | 0.869714 | 0.802667| 0.68          |
-| Siamese MobileNetV3(L)           | 0.819661 | 0.761714 | 0.652000| 0.50          |
-| Stacked Resnet50                 | 0.826441 | 0.761143 | 0.653333| 0.54          |
-| Stacked Resnet152                | 0.821017 | 0.749714 | 0.646667| 0.50          |
-| Stacked MobileNetV2              | 0.816949 | 0.755429 | 0.648000| 0.57          |
-| Stacked MobileNetV3(L)           | 0.810847 | 0.756571 | 0.649333| 0.56          |
-| Features Stacked MobileNetV3(L)  | 0.829153 | 0.773143 | 0.656000| 0.52          |
-| Features Stacked Resnet152       | 0.806780 | 0.743429 | 0.641333| 0.53          |
-| Features Siamese MobileNetV3(L)  | 0.825763 | 0.777143 | 0.674667| 0.52          |
-| Features Siamese Resnet152       | 0.807458 | 0.742857 | 0.632000| 0.53          |
-| Linear Regression                | 0.771000 | 0.634000 | 0.550000| 0.49          |
-| Random Forest                    | 0.883000 | 0.861000 | 0.794000| 0.74          |
-| PIQE                             | 0.513220 | 0.011429 | 0.025333| 0.18          |
-| LIQE                             | 0.690169 | 0.458286 | 0.366667| 0.33          |
-| CLIP_IQA                         | 0.716610 | 0.508571 | 0.414667| 0.37          |
-| BRISQUE                          | 0.650847 | 0.340571 | 0.280000| 0.39          |
-| TV                               | 0.736271 | 0.585714 | 0.480000| 0.33          |
-| ARNIQA                           | 0.650847 | 0.417714 | 0.329333| 0.30          |
-| LARIQA                           | 0.595932 | 0.249714 | 0.202667| 0.27          |
+### `downscale_images.py`
+
+Resizes all images in a folder by a given factor using OpenCV. Useful for
+preparing smaller copies for web storage or display.
+
+```
+--input_dir    DIR    Source folder with images
+--output_dir   DIR    Destination folder
+--factor       INT    Downscale factor (default: 10)
+--ext          STR    Image extension to process (default: jpeg)
+```
+
+```bash
+python 1_data_preparation/downscale_images.py \
+  --input_dir  dataset/images/tiff16_a/ \
+  --output_dir dataset/images_small/tiff16_a/ \
+  --factor     4
+```
+
+---
+
+### `create_public_subset.py`
+
+Extracts a balanced N-scene subset from the full dataset: selects scenes with
+enough annotations, copies images and raw TSV rows with relative paths.
+
+```
+--markups      FILE…  Toloka result TSV files (glob-friendly)
+--images_dir   DIR    Root image directory (style subfolders expected)
+--metadata_dir DIR    (optional) Adobe5k XMP metadata directory
+--output_dir   DIR    Output directory for the subset
+--n_scenes     INT    Number of scenes to include (default: 100)
+--min_votes    INT    Minimum annotation count per scene (default: 375)
+--seed         INT    Random seed for reproducibility (default: 42)
+```
+
+```bash
+python 1_data_preparation/create_public_subset.py \
+  --markups      data/Result_batch_*.tsv \
+  --images_dir   /full/dataset/images/ \
+  --metadata_dir /full/dataset/adobe5k_metadata/ \
+  --output_dir   sample_dataset/ \
+  --n_scenes     100 \
+  --min_votes    375
+```
+
+---
+
+## Stage 2 — Preprocessing
+
+### `calculate_features.py`
+
+Converts raw Toloka annotation TSV into a model-ready CSV. Computes per-image
+visual features (hue, saturation, lightness, chroma, std) and extracts numeric
+Lightroom XMP parameters from JSON sidecar files. Optionally adds BLIP content
+categories from a text file.
+
+```
+--markup          FILE   Toloka result TSV
+--dataset_path    DIR    Root image directory
+--version_name    STR    Output file prefix (produces {name}.csv)
+--metadata_path   DIR    (optional) XMP JSON sidecar directory
+--categories_path FILE   (optional) categories.txt from BLIP tagging
+--split                  Also save train/test splits
+--verbose         INT    Verbosity level (default: 0)
+```
+
+```bash
+python 2_preprocessing/calculate_features.py \
+  --markup       sample_dataset/raw_markup.tsv \
+  --dataset_path sample_dataset/images/ \
+  --version_name sample \
+  --split
+```
+
+Outputs `sample.csv` (and `train_sample.csv` / `test_sample.csv` with `--split`).
+
+---
+
+### `blip_tagging.py`
+
+Runs a BLIP VQA model to assign binary content categories (People, Landscape,
+Night, Animals, Architecture, …) to each scene. Run on any one rendering style —
+content is the same across all renderings of the same scene.
+
+```
+--images_dir   DIR    Folder of images to tag
+--output       FILE   Output JSON: {filename: {category: "yes"/"no"}}
+--device       STR    torch device (default: cpu)
+--ext          STR    Image extension (default: jpeg)
+```
+
+```bash
+python 2_preprocessing/blip_tagging.py \
+  --images_dir sample_dataset/images/original/ \
+  --output     scene_tags.json \
+  --device     cuda:0
+```
+
+---
+
+## Stage 3 — Training
+
+### `train_nn.py`
+
+Trains Siamese and Stacked neural network variants on pairwise preference data.
+Supports Optuna hyperparameter search and optional MLflow logging.
+
+```
+--train_markup   FILE   Processed train CSV
+--test_markup    FILE   Processed test CSV
+--dataset_path   DIR    Root image directory
+--model          STR    Model name (default: trains all; see table below)
+--num_epochs     INT    Training epochs (default: 50)
+--batch_size     INT    Batch size (default: 32)
+--lr             FLOAT  Learning rate (default: 1e-4)
+--weights_dir    DIR    Directory to save checkpoints (default: weights/)
+--device         STR    torch device (default: cpu)
+--optuna_trials  INT    (optional) number of Optuna trials
+--mlflow_uri     URI    (optional) MLflow tracking server URI
+-P                      Preload all images to RAM before training
+```
+
+```bash
+python 3_training/train_nn.py \
+  --train_markup train_sample.csv \
+  --test_markup  test_sample.csv \
+  --dataset_path sample_dataset/images/ \
+  --num_epochs   50 \
+  --device       cuda:0 \
+  --weights_dir  weights/
+
+# with Optuna hyperparameter search:
+python 3_training/train_nn.py ... --optuna_trials 20
+
+# with MLflow tracking:
+python 3_training/train_nn.py ... --mlflow_uri http://localhost:5000
+```
+
+Available model names:
+
+| `--model` name | Architecture |
+|---|---|
+| `siamese_resnet50` | Siamese ResNet-50 |
+| `siamese_resnet152` | Siamese ResNet-152 |
+| `old_siamese_mobile_net` | Siamese MobileNetV2 |
+| `siamese_mobilenet_v3_large` | Siamese MobileNetV3-L |
+| `stacked_resnet50` | Stacked ResNet-50 |
+| `stacked_resnet152` | Stacked ResNet-152 |
+| `old_stacked_mobile_net` | Stacked MobileNetV2 |
+| `stacked_mobilenet_v3_large` | Stacked MobileNetV3-L |
+| `features_siamese_resnet152` | Features + Siamese ResNet-152 |
+| `features_stacked_mobilenet_v3_large` | Features + Stacked MobileNetV3-L |
+
+---
+
+### `train_simple_models.py`
+
+Trains `LinearRegression` and `RandomForestRegressor` on hand-crafted image
+statistics and Lightroom XMP features. Saves `.pkl` model files and a
+`simple_model_features.json` list (required by `eval_simple_models.py`).
+
+```
+--train_markup   FILE   Processed train CSV
+--test_markup    FILE   Processed test CSV
+--output_dir     DIR    Where to save .pkl files (default: mymodels/weights/)
+--n_trees        INT    Trees in RandomForest (default: 20)
+--keep_original         Include pairs with "original" style (excluded by default)
+```
+
+```bash
+python 3_training/train_simple_models.py \
+  --train_markup train_sample.csv \
+  --test_markup  test_sample.csv \
+  --output_dir   mymodels/weights/
+```
+
+---
+
+### `train_clip_linreg.py`
+
+Extracts CLIP ViT-B/32 embeddings on-the-fly for all images in the train/test
+splits, then trains a `LinearRegression` on the difference of left/right embeddings.
+Saves a `.pkl` file for use by `eval_nn_models.py`.
+
+```
+--train_markup   FILE   Processed train CSV
+--test_markup    FILE   Processed test CSV
+--dataset_path   DIR    Root image directory
+--output         FILE   Output .pkl path (default: mymodels/weights/clip_linreg.pkl)
+--batch_size     INT    CLIP encoding batch size (default: 64)
+--device         STR    torch device (default: cpu)
+```
+
+```bash
+python 3_training/train_clip_linreg.py \
+  --train_markup train_sample.csv \
+  --test_markup  test_sample.csv \
+  --dataset_path sample_dataset/images/ \
+  --output       mymodels/weights/clip_linreg.pkl \
+  --device       cuda:0
+```
+
+---
+
+### `find_best_epoch.py`
+
+Scans a directory of `.pth` checkpoint files and reports the epoch with the
+best validation metric.
+
+```
+--weights_dir   DIR   Directory with .pth checkpoint files
+--metric        STR   Metric key to maximise (default: Spearmanr)
+--print_all           Print all epochs, not just the best
+```
+
+```bash
+python 3_training/find_best_epoch.py \
+  --weights_dir weights/run_stacked_resnet152/ \
+  --metric      Spearmanr \
+  --print_all
+```
+
+---
+
+## Stage 4 — Evaluation
+
+### `run_all.py`
+
+Runs all available models (neural, simple, SOTA IQA) and prints a combined
+results table. Requires model weights in `mymodels/weights/`.
+
+```
+--markup       FILE   Processed CSV
+--dataset_path DIR    Root image directory
+--device       STR    torch device (default: cpu)
+-P                    Preload all images to RAM before evaluation
+```
+
+```bash
+python 4_evaluation/run_all.py \
+  --markup       sample.csv \
+  --dataset_path sample_dataset/images/ \
+  --device       cuda:0 \
+  -P
+```
+
+---
+
+### `eval_nn_models.py`
+
+Evaluates all neural models whose `.pth` weights are in `mymodels/weights/`,
+plus the CLIP + LinearRegression model (`clip_linreg.pkl`).
+
+```
+--markup        FILE   Processed CSV
+-d, --dataset_path DIR Root image directory
+--device        STR    torch device (default: cpu)
+-P                     Preload images to RAM
+```
+
+```bash
+python 4_evaluation/eval_nn_models.py \
+  --markup sample.csv \
+  -d       sample_dataset/images/ \
+  --device cuda:0
+```
+
+---
+
+### `eval_simple_models.py`
+
+Evaluates `linreg.pkl` and `rfmodel.pkl`. The feature list is read from
+`simple_model_features.json` in the same directory (saved by `train_simple_models.py`);
+if not found, all numeric columns in the CSV are used.
+
+```
+--markup   FILE   Processed CSV
+```
+
+```bash
+python 4_evaluation/eval_simple_models.py --markup sample.csv
+```
+
+---
+
+### `eval_sota_metrics.py`
+
+Evaluates reference-free IQA metrics: PIQE, BRISQUE, TV, CLIP_IQA, LIQE, ARNIQA.
+Each metric scores images individually; the pairwise preference is predicted from
+the sign of `metric(left) − metric(right)`.
+
+```
+--markup        FILE   Processed CSV
+-d, --dataset_path DIR Root image directory
+--device        STR    torch device (default: cpu)
+-P                     Preload images to RAM
+```
+
+```bash
+python 4_evaluation/eval_sota_metrics.py \
+  --markup sample.csv \
+  -d       sample_dataset/images/
+```
+
+---
+
+### Evaluation metrics
+
+| Metric | Description |
+|---|---|
+| **Accuracy** | Fraction of pairs where the model agrees with the human majority vote |
+| **Spearman** | Spearman ρ between predicted and ground-truth MOS per scene (after BT fitting) |
+| **Kendall** | Kendall τ, same |
+| **Top-1 accuracy** | Fraction of scenes where the model correctly identifies the most-preferred style |
+
+---
+
+## Stage 5 — Analysis
+
+### `mean_winrate.py`
+
+Computes the mean win rate per rendering style from raw Toloka TSV files.
+Win rate is in [−1, +1]; positive means more often preferred.
+
+```
+--markups   FILE…   Toloka result TSV files
+```
+
+```bash
+python 5_analysis/mean_winrate.py --markups data/Result_batch_*.tsv
+```
+
+---
+
+### `vote_distribution.py`
+
+Plots the distribution of per-pair vote differences and MOS values.
+Saves `vote_diff_distribution.pdf` and `mos_distribution.pdf`.
+
+```
+--markups     FILE…   Toloka result TSV files
+--output_dir  DIR     Output directory (default: .)
+--dpi         INT     Figure DPI (default: 150)
+```
+
+```bash
+python 5_analysis/vote_distribution.py \
+  --markups    data/Result_batch_*.tsv \
+  --output_dir figures/
+```
+
+---
+
+### `bootstrapping.py`
+
+Estimates inter-annotator agreement by bootstrapping: repeatedly samples one
+vote per annotator per pair and computes BT-Spearman correlation with the
+full-data MOS. The resulting distribution is the human-level ceiling.
+Saves `bootstrapped_agreement.pdf`.
+
+```
+--markups     FILE…   Toloka result TSV files
+--n_repeats   INT     Bootstrap iterations (default: 1000)
+--output_dir  DIR     Output directory (default: .)
+--seed        INT     Random seed (default: 42)
+```
+
+```bash
+python 5_analysis/bootstrapping.py \
+  --markups    data/Result_batch_*.tsv \
+  --n_repeats  1000 \
+  --output_dir figures/
+```
+
+---
+
+### `estimate_max_accuracy.py`
+
+Estimates the maximum achievable pairwise accuracy by bootstrapping individual
+votes against the majority-vote ground truth. Saves `max_accuracy.pdf`.
+
+```
+--markups      FILE…   Toloka result TSV files
+--n_bootstrap  INT     Bootstrap iterations (default: 1000)
+--sample_size  INT     Votes per pair per sample (default: 25)
+--output_dir   DIR     Output directory (default: .)
+--seed         INT     Random seed (default: 42)
+```
+
+```bash
+python 5_analysis/estimate_max_accuracy.py \
+  --markups     data/Result_batch_*.tsv \
+  --n_bootstrap 1000
+```
+
+---
+
+### `approximate_bt_scores.py`
+
+Recovers per-scene absolute style rankings from pairwise MOS by fitting a
+Bradley-Terry model via least-squares. Scores are min-normalised to 0 within
+each scene. Saves a JSON with structure `{scene: {style: bt_score}}`.
+
+```
+--markup   FILE   Processed CSV (output of calculate_features.py)
+--output   FILE   Output JSON path
+```
+
+```bash
+python 5_analysis/approximate_bt_scores.py \
+  --markup sample.csv \
+  --output bt_scores.json
+```
+
+---
+
+### `em_vote_estim.py`
+
+Library module — import and use the `EMer` class directly. Estimates
+per-annotator reliability (α) and per-task difficulty (β) via an EM algorithm.
+No command-line interface.
+
+```python
+from em_vote_estim import EMer
+
+emer = EMer(votes_dict)   # {task_id: {worker_id: vote}}
+emer.run(n_iters=50)
+print(emer.worker_reliability)
+print(emer.task_difficulty)
+```
+
+---
+
+### `feature_correlations.py`
+
+Computes and visualises correlations between image/XMP features in the processed
+CSV. Saves a heatmap PDF and (optionally) evaluates each feature individually
+against MOS via logistic regression.
+
+```
+--markup        FILE   Processed CSV
+--train_markup  FILE   (optional) train split for per-feature accuracy
+--test_markup   FILE   (optional) test split for per-feature accuracy
+--output_dir    DIR    Output directory (default: .)
+--top_pairs     INT    Number of top correlated pairs to print (default: 20)
+--dpi           INT    Figure DPI (default: 150)
+```
+
+```bash
+python 5_analysis/feature_correlations.py \
+  --markup       sample.csv \
+  --train_markup train_sample.csv \
+  --test_markup  test_sample.csv \
+  --output_dir   figures/
+```
+
+---
+
+### `plot_rank_histograms.py`
+
+Visualises how often each slider value reaches each rank position in
+single-parameter slider experiments. Produces a 2D histogram PDF per experiment.
+
+```
+--markups     FILE…   Toloka result TSV files (one per experiment)
+--labels      STR…    Human-readable label per TSV (same order)
+--output_dir  DIR     Output directory (default: .)
+--dpi         INT     Figure DPI (default: 300)
+```
+
+```bash
+python 5_analysis/plot_rank_histograms.py \
+  --markups Contrast_Exp/Contrast_full.tsv \
+            Exposure_Exp/Exposure_full.tsv \
+  --labels  Contrast Exposure \
+  --output_dir histograms/
+```
+
+---
+
+### `slider_study/sliders_frequency.py`
+
+Counts how often each Lightroom XMP slider is changed from its default value
+across all expert-rendered styles. Saves a horizontal bar chart PDF.
+Optionally produces a scatter plot of mean edit count vs win rate per expert
+if `--winrates` is provided.
+
+```
+--metadata_dir   DIR    Root directory of adobe5k_metadata/ JSON files
+--output_dir     DIR    Output directory (default: .)
+--top_n          INT    Number of sliders in the chart (default: 19)
+--winrates       FILE   (optional) JSON {style_name: win_rate} for scatter plot
+--dpi            INT    Figure DPI (default: 300)
+```
+
+```bash
+python 5_analysis/slider_study/sliders_frequency.py \
+  --metadata_dir adobe5k_metadata/ \
+  --output_dir   figures/
+```
+
+---
+
+### `slider_study/feature_importance.py`
+
+For each (Lightroom slider, content category) pair, trains a logistic regression
+on the train split and evaluates on the test split. Results are visualised as
+radar charts (one panel per content category). Requires BLIP tags JSON from
+`blip_tagging.py`.
+
+```
+--train_markup   FILE   Processed train CSV
+--test_markup    FILE   Processed test CSV
+--tags           FILE   BLIP tags JSON (output of blip_tagging.py)
+--output_dir     DIR    Output directory (default: .)
+--n_restarts     INT    Evaluation restarts per pair (default: 16)
+--dpi            INT    Figure DPI (default: 200)
+```
+
+```bash
+python 5_analysis/slider_study/feature_importance.py \
+  --train_markup train_sample.csv \
+  --test_markup  test_sample.csv \
+  --tags         scene_tags.json \
+  --output_dir   figures/
+```
+
+---
+
+### `slider_study/edits_vs_winrate.py`
+
+Correlates the number of Lightroom slider edits (relative to the most common
+default) with the win rate of each expert-rendered style per scene.
+Saves two scatter plot PDFs: per-image and per-style (with error bars).
+
+```
+--markups        FILE…   Toloka result TSV files
+--metadata_dir   DIR     Root directory of adobe5k_metadata/ JSON files
+--output_dir     DIR     Output directory (default: .)
+--dpi            INT     Figure DPI (default: 300)
+```
+
+```bash
+python 5_analysis/slider_study/edits_vs_winrate.py \
+  --markups      data/Result_batch_*.tsv \
+  --metadata_dir adobe5k_metadata/ \
+  --output_dir   figures/
+```
+
+---
+
+## Dataset format
+
+The central data object produced by `calculate_features.py` is a CSV with one row
+per **pairwise comparison**:
+
+| Column | Description |
+|---|---|
+| `name` | Scene filename (e.g. `a0001-jmac_DSC1459.jpeg`) |
+| `left`, `right` | Rendering style names (`tiff16_a`…`tiff16_e`, `original`) |
+| `mos` | Mean Opinion Score in [0, 1]; `> 0.5` means left was preferred |
+| `hue_left/right`, `std_left/right`, … | Per-image visual features (HSL, chroma) |
+| `Exposure_left/right`, `Contrast_left/right`, … | Lightroom XMP parameters |
+| `category_People`, `category_Night`, … | Binary content category flags from BLIP |
+
+The raw annotation TSV format (Toloka-compatible) has columns:
+`INPUT:image_left`, `INPUT:image_right`, `OUTPUT:result` (LEFT/RIGHT/BOTH),
+`GOLDEN:result` (BOTH for attention checks, empty otherwise).
+
+---
+
+## Citation
+
+```bibtex
+@article{dear2024,
+  title   = {DEAR: Dataset for Evaluating the Aesthetics of Rendering},
+  author  = {Plohotnuk, Vsevolod and others},
+  journal = {arXiv preprint arXiv:2512.05209},
+  year    = {2024}
+}
+```
 
 ## Contact
-For questions or collaboration requests:
-- **Vsevolod Plohotnuk** (Corresponding Author)  
-  Email: plokhotnyuk.v@miriai.org  
-  Affiliations:  
-  - Color Reproduction and Synthesis Institute, Moscow 119991, Russia  
-  - Computational color photography Laboratory, Moscow 123112, Russia  
-  - Moscow Independent Research Institute of Artificial Intelligence, Moscow 125635, Russia
 
-> **Note for SCIS Submission:** This code package accompanies our manuscript submission to Science China Information Sciences (SCIS). The repository contains all necessary components to reproduce the results presented in the paper using the provided 100-image sample dataset.
+**Vsevolod Plohotnuk** — plokhotnyuk.v@miriai.org
