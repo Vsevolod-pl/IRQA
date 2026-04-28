@@ -1,12 +1,13 @@
-# DEAR: Dataset for Evaluating the Aesthetics of Rendering — Code Repository
+# REPID: Rendering Evaluation of Photographic Image Dataset — Code Repository
 
-[![Hugging Face Dataset](https://img.shields.io/badge/Hugging%20Face-Dataset-%23FFD21E?logo=huggingface)](https://huggingface.co/datasets/vsevolodpl/DEAR)
+[![Hugging Face Dataset](https://img.shields.io/badge/Hugging%20Face-Dataset-%23FFD21E?logo=huggingface)](https://huggingface.co/datasets/vsevolodpl/REPID)
 [![arXiv](https://img.shields.io/badge/arXiv-2512.05209-b31b1b.svg)](https://arxiv.org/abs/2512.05209)
 
 ## Overview
 
-This repository contains the full pipeline for the **DEAR** benchmark — from generating
-crowdsourcing annotation tasks, through model training, to evaluation and analysis.
+This repository contains the full pipeline for the **REPID** benchmark (Image Rendering Quality
+Assessment / IRQA) — from generating crowdsourcing annotation tasks, through model training,
+to evaluation and analysis.
 
 The dataset consists of pairwise human preference annotations on the MIT-Adobe FiveK dataset:
 each of ~5 000 scenes was rendered in **6 styles** (Expert A–E + Adobe auto "original")
@@ -65,21 +66,28 @@ python 4_evaluation/run_all.py \
 │   ├── run_all.py                    # Run all models; print results table
 │   ├── eval_nn_models.py             # Neural model evaluation
 │   ├── eval_simple_models.py         # LinReg / RandomForest evaluation
-│   └── eval_sota_metrics.py          # SOTA IQA metrics (PIQE, BRISQUE, LIQE, …)
+│   └── eval_sota_metrics.py          # SOTA IQA metrics (PIQE, BRISQUE, LIQE, LARIQA, …)
 │
-└── 5_analysis/                       # Stage 5 — dataset and annotation analysis
-    ├── mean_winrate.py               # Mean win rate per rendering style
-    ├── vote_distribution.py          # Vote and MOS distribution plots
-    ├── bootstrapping.py              # Inter-annotator agreement via bootstrapping
-    ├── estimate_max_accuracy.py      # Human-level accuracy ceiling estimate
-    ├── approximate_bt_scores.py      # Bradley-Terry absolute quality scores
-    ├── em_vote_estim.py              # EM algorithm for annotator reliability estimation
-    ├── feature_correlations.py       # Feature correlation heatmap + per-feature accuracy
-    ├── plot_rank_histograms.py       # 2D rank histograms for slider experiments
-    └── slider_study/
-        ├── sliders_frequency.py      # How often each Lightroom slider is changed
-        ├── feature_importance.py     # Per-category radar charts of slider importance
-        └── edits_vs_winrate.py       # Correlation: number of edits vs win rate
+├── 5_analysis/                       # Stage 5 — dataset and annotation analysis
+│   ├── mean_winrate.py               # Mean win rate per rendering style
+│   ├── vote_distribution.py          # Vote and MOS distribution plots
+│   ├── bootstrapping.py              # Inter-annotator agreement via bootstrapping
+│   ├── estimate_max_accuracy.py      # Human-level accuracy ceiling estimate
+│   ├── approximate_bt_scores.py      # Bradley-Terry absolute quality scores
+│   ├── rejection_curve.py            # Accuracy vs. PMOS certainty rejection curve (Fig. 7)
+│   ├── em_vote_estim.py              # EM algorithm for annotator reliability estimation
+│   ├── feature_correlations.py       # Feature correlation heatmap + per-feature accuracy
+│   ├── plot_rank_histograms.py       # 2D rank histograms for slider experiments
+│   └── slider_study/
+│       ├── sliders_frequency.py      # How often each Lightroom slider is changed
+│       ├── feature_importance.py     # Per-category radar charts of slider importance
+│       ├── edits_vs_winrate.py       # Correlation: number of edits vs win rate
+│       └── distribution_by_tags.py   # Per-category slider distribution vs. global baseline
+│
+└── 6_benchmark/                      # Stage 6 — cross-dataset benchmark
+    ├── predict_scores.py             # Run IQA metrics on standard distortion datasets
+    ├── render_table.py               # Aggregate per-dataset JSONs → correlation table
+    └── utils.py                      # Shared helpers (CSV/folder loading, correlations)
 ```
 
 ---
@@ -204,6 +212,34 @@ python 2_preprocessing/calculate_features.py \
 ```
 
 Outputs `sample.csv` (and `train_sample.csv` / `test_sample.csv` with `--split`).
+
+---
+
+### `eval_blip_accuracy.py`
+
+Evaluates BLIP VQA tagging accuracy against a manually reviewed gold-standard
+test set (Supplementary Table 1). Reports per-category Accuracy, Precision,
+Recall, and F1. If two independent human annotators are supplied, also prints
+inter-annotator agreement as a human-level performance ceiling.
+Saves `blip_accuracy.csv` and `blip_accuracy_table.pdf`.
+
+```
+--blip        FILE   BLIP tags JSON (output of blip_tagging.py)
+--gold        FILE   Manually reviewed ground-truth JSON (test set)
+--annotator1  FILE   (optional) First human annotator JSON
+--annotator2  FILE   (optional) Second human annotator JSON
+--output_dir  DIR    Output directory (default: .)
+--dpi         INT    Figure DPI (default: 150)
+```
+
+```bash
+python 2_preprocessing/eval_blip_accuracy.py \
+  --blip       blip_tags.json \
+  --gold       reviewed_test_set.json \
+  --annotator1 handlabeled1.json \
+  --annotator2 handlabeled2.json \
+  --output_dir figures/
+```
 
 ---
 
@@ -361,10 +397,12 @@ Runs all available models (neural, simple, SOTA IQA) and prints a combined
 results table. Requires model weights in `mymodels/weights/`.
 
 ```
---markup       FILE   Processed CSV
---dataset_path DIR    Root image directory
---device       STR    torch device (default: cpu)
--P                    Preload all images to RAM before evaluation
+--markup        FILE   Processed CSV
+--dataset_path  DIR    Root image directory
+--device        STR    torch device (default: cpu)
+-P                     Preload all images to RAM before evaluation
+-o, --output    FILE   (optional) save metrics table to CSV
+--save_preds    FILE   (optional) save per-pair predictions CSV (for rejection_curve.py)
 ```
 
 ```bash
@@ -372,7 +410,9 @@ python 4_evaluation/run_all.py \
   --markup       sample.csv \
   --dataset_path sample_dataset/images/ \
   --device       cuda:0 \
-  -P
+  -P \
+  --output       results_table.csv \
+  --save_preds   predictions.csv
 ```
 
 ---
@@ -416,21 +456,29 @@ python 4_evaluation/eval_simple_models.py --markup sample.csv
 
 ### `eval_sota_metrics.py`
 
-Evaluates reference-free IQA metrics: PIQE, BRISQUE, TV, CLIP_IQA, LIQE, ARNIQA.
+Evaluates reference-free IQA metrics: PIQE, BRISQUE, TV, CLIP_IQA, LIQE, ARNIQA, and
+optionally LARIQA (requires the external package — see below).
 Each metric scores images individually; the pairwise preference is predicted from
 the sign of `metric(left) − metric(right)`.
 
 ```
---markup        FILE   Processed CSV
--d, --dataset_path DIR Root image directory
---device        STR    torch device (default: cpu)
--P                     Preload images to RAM
+--markup          FILE   Processed CSV
+-d, --dataset_path DIR   Root image directory
+--device          STR    torch device (default: cpu)
+-P                       Preload images to RAM
+--lariqa_weights  FILE   (optional) path to LARIQA .pt weights file
 ```
 
 ```bash
 python 4_evaluation/eval_sota_metrics.py \
   --markup sample.csv \
   -d       sample_dataset/images/
+
+# With LARIQA (install first: pip install git+https://github.com/nasimjamshidi/LAR-IQA.git):
+python 4_evaluation/eval_sota_metrics.py \
+  --markup          sample.csv \
+  -d                sample_dataset/images/ \
+  --lariqa_weights  /path/to/lariqa_weights.pt
 ```
 
 ---
@@ -680,6 +728,119 @@ python 5_analysis/slider_study/edits_vs_winrate.py \
 
 ---
 
+### `slider_study/distribution_by_tags.py`
+
+For each content category (from BLIP tags), computes the distribution of Lightroom
+slider values across all scenes in that category and compares it to the global
+distribution using cosine similarity. Saves a heatmap of per-category similarities
+and (optionally) per-slider histograms for categories that differ from the baseline.
+
+```
+--metadata_dir   DIR    Root directory of adobe5k_metadata/ JSON files
+--tags           FILE   BLIP tags JSON (output of blip_tagging.py)
+--output_dir     DIR    Output directory (default: .)
+--top_n          INT    Top-N sliders to visualise (default: 20)
+--sim_threshold  FLOAT  Similarity below this value triggers per-slider histograms (default: 0.9)
+--dpi            INT    Figure DPI (default: 200)
+```
+
+```bash
+python 5_analysis/slider_study/distribution_by_tags.py \
+  --metadata_dir adobe5k_metadata/ \
+  --tags         scene_tags.json \
+  --output_dir   figures/
+```
+
+---
+
+### `rejection_curve.py`
+
+Plots model accuracy as a function of the fraction of rejected uncertain pairs
+(Fig. 7 in the paper). Pairs are ranked by PMOS certainty `|PMOS − 0.5|`; at each
+threshold the least-certain pairs are discarded and accuracy is computed on the rest.
+The dual x-axis shows both the rejection fraction (%) and the corresponding
+PMOS certainty threshold.
+
+Requires a predictions CSV produced by `run_all.py --save_preds`.
+
+```
+--preds          FILE   Predictions CSV from run_all.py --save_preds
+--models         STR…   (optional) model column names to plot (default: all)
+--max_rejection  FLOAT  Maximum rejection fraction on x-axis (default: 0.6)
+--n_points       INT    Number of x-axis points (default: 100)
+--output         FILE   Output path (default: rejection_curve.pdf)
+--dpi            INT    Figure DPI (default: 200)
+```
+
+```bash
+# Step 1: generate per-pair predictions
+python 4_evaluation/run_all.py \
+  --markup       sample.csv \
+  --dataset_path sample_dataset/images/ \
+  --device       cpu \
+  --save_preds   predictions.csv
+
+# Step 2: plot rejection curve
+python 5_analysis/rejection_curve.py \
+  --preds  predictions.csv \
+  --output rejection_curve.pdf
+```
+
+---
+
+## Stage 6 — Cross-dataset benchmark
+
+### `predict_scores.py`
+
+Runs reference-free IQA metrics (PIQE, BRISQUE, TV, CLIP_IQA, LIQE, ARNIQA, LARIQA)
+on an external IQA dataset and saves per-image scores and Spearman/Pearson/Kendall
+correlations to a JSON file. Supports datasets distributed as a CSV with a
+`dis_img_path` column (and optional `score` ground-truth) or as a plain image folder.
+
+Outputs one `<dataset_name>.json` per run; re-running appends results for new metrics
+without overwriting already-computed ones.
+
+```
+--path2data       FILE/DIR  Dataset CSV or image folder
+--methods         STR…      Metrics to run (default: all)
+                             Choices: PIQE BRISQUE TV CLIP_IQA LIQE ARNIQA LARIQA
+--device          STR        torch device (default: cpu)
+--lariqa_weights  FILE       (optional) LARIQA .pt weights file
+--output_dir      DIR        Output directory (default: .)
+```
+
+```bash
+python 6_benchmark/predict_scores.py \
+  --path2data  /data/LIVE/LIVE.csv \
+  --methods    BRISQUE LIQE ARNIQA \
+  --device     cuda:0 \
+  --output_dir benchmark_results/
+```
+
+---
+
+### `render_table.py`
+
+Reads all per-dataset JSON files produced by `predict_scores.py` and aggregates
+them into a single CSV correlation table (metrics × datasets), matching Table 4 of
+the paper.
+
+```
+--json_dir   DIR    Directory with .json files from predict_scores.py
+--output     FILE   Output CSV path (default: benchmark_table.csv)
+--metric     STR    Correlation to report: mean | pearson | spearman | kendall
+                    (default: mean — average of |Pearson|, |Spearman|, |Kendall|)
+```
+
+```bash
+python 6_benchmark/render_table.py \
+  --json_dir benchmark_results/ \
+  --output   benchmark_table.csv \
+  --metric   mean
+```
+
+---
+
 ## Dataset format
 
 The central data object produced by `calculate_features.py` is a CSV with one row
@@ -703,11 +864,11 @@ The raw annotation TSV format (Toloka-compatible) has columns:
 ## Citation
 
 ```bibtex
-@article{dear2024,
-  title   = {DEAR: Dataset for Evaluating the Aesthetics of Rendering},
+@article{repid2025,
+  title   = {Beyond Distortions: A Benchmark for Subjective Evaluation of Image Rendering Quality},
   author  = {Plohotnuk, Vsevolod and others},
   journal = {arXiv preprint arXiv:2512.05209},
-  year    = {2024}
+  year    = {2025}
 }
 ```
 

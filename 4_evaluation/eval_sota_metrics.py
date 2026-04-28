@@ -14,7 +14,11 @@ from pathlib import Path
 from abc import ABC, abstractmethod
 import torchvision.transforms as transforms
 from piq import TVLoss, BRISQUELoss, CLIPIQA
-# import LARIQA.scripts.inference as LARIQA_infer
+try:
+    import LARIQA.scripts.inference as LARIQA_infer
+    _lariqa_available = True
+except ModuleNotFoundError:
+    _lariqa_available = False
 
 from mydatasets import load_img2batchfold
 from utils import eval_metrics
@@ -128,18 +132,23 @@ class ArniqaMetric(Metric):
                            scale_score=True)
         return score.item()
 
-# class LARIQA(Metric):
-#    def __init__(self, device='cuda:0',
-#                 path2model='LARIQA/pretrained/AIM_Training_2branche_KAN-Head.pt'):
-#        super().__init__()
-#        self.device = device
-#        self.model = LARIQA_infer.load_model(path2model, True, device)
-#    @torch.inference_mode()
-#    def __call__(self, path2img: str | Path):
-#        image_authentic, image_synthetic = LARIQA_infer.preprocess_image(path2img,
-#                                                                         "RGB",
-#                                                                         self.device)
-#        return LARIQA_infer.infer(self.model, image_authentic, image_synthetic)
+class LariqaMetric(Metric):
+    def __init__(self, device='cuda:0',
+                 path2model='mymodels/weights/lariqa.pt',
+                 use_kan=True):
+        if not _lariqa_available:
+            raise ImportError(
+                'LARIQA package not found. '
+                'Install it from the LAR-IQA git repository and provide --lariqa_weights.'
+            )
+        super().__init__()
+        self.device = device
+        self.model = LARIQA_infer.load_model(path2model, use_kan, device)
+
+    @torch.inference_mode()
+    def __call__(self, path2img: str | Path):
+        img_a, img_s = LARIQA_infer.preprocess_image(path2img, 'RGB', self.device)
+        return LARIQA_infer.infer(self.model, img_a, img_s)
 
 
 metric_database = {
@@ -149,7 +158,7 @@ metric_database = {
     'BRISQUE': BrisqueMetric,
     'TV': TvMetric,
     'ARNIQA': ArniqaMetric,
-#    'LARIQA': LARIQA,
+    'LARIQA': LariqaMetric,
 }
 
 def sigmoid(x):
@@ -164,23 +173,32 @@ def set_of_images(markup, dataset_path):
         img_paths.add(f'{img2batchfold[img_name]}/{markup.right[idx]}/{img_name}')
     return img_paths
 
-def eval_iqa_metrics(test_markup, dataset_path, device='cuda:0'):
+def eval_iqa_metrics(test_markup, dataset_path, device='cuda:0', lariqa_weights=None):
     y_test_probs = test_markup.mos.to_numpy()
     img_paths = set_of_images(test_markup, dataset_path)
 
-    metric_fns = {name:fn(device) for name, fn in metric_database.items()}
+    active_metrics = dict(metric_database)
+    if lariqa_weights is None:
+        active_metrics.pop('LARIQA', None)
+
+    def _build(name, cls):
+        if name == 'LARIQA':
+            return cls(device=device, path2model=lariqa_weights)
+        return cls(device)
+
+    metric_fns = {name: _build(name, cls) for name, cls in active_metrics.items()}
     precalculated_scores = dict()
     for metric_name, metric_fn in metric_fns.items():
         precalculated_scores[metric_name] = {('/'.join(Path(img_path).parts[-2:])):metric_fn(img_path) for img_path in img_paths}
 
-    predicts = {name:[] for name in metric_database}
+    predicts = {name: [] for name in active_metrics}
     for i in range(len(test_markup)):
         left = f'{test_markup.left[i]}/{test_markup.name[i]}'
         right = f'{test_markup.right[i]}/{test_markup.name[i]}'
-        for name in metric_database:
-            predicts[name].append(precalculated_scores[name][left]-precalculated_scores[name][right])
+        for name in active_metrics:
+            predicts[name].append(precalculated_scores[name][left] - precalculated_scores[name][right])
 
-    predicts = {name:np.array(arr) for name, arr in predicts.items()}
+    predicts = {name: np.array(arr) for name, arr in predicts.items()}
     result = dict()
     for name in predicts:
         test_predict = sigmoid(predicts[name])
@@ -198,13 +216,16 @@ if __name__ == "__main__":
     parser.add_argument('--device', type=str, default='cuda:0', help='Device to use (e.g., cuda:0, cpu)')
     parser.add_argument('--markup', type=Path, required=True, help='Path to .csv processed markup file')
     parser.add_argument('-d', '--dataset_path', type=Path, required=True, help='Path to folder with images')
+    parser.add_argument('--lariqa_weights', type=Path, default=None,
+                        help='Path to LARIQA .pt weights (omit to skip LARIQA)')
     args = parser.parse_args()
     test_markup = pd.read_csv(args.markup)
 
     preds_n_metrics = eval_iqa_metrics(
         test_markup,
         args.dataset_path,
-        device=args.device)
+        device=args.device,
+        lariqa_weights=args.lariqa_weights)
 
     for name in preds_n_metrics:
         print(name+': ', preds_n_metrics[name]['metrics'])

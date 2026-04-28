@@ -17,7 +17,10 @@ if __name__ == '__main__':
     parser.add_argument('-d', '--dataset_path', type=Path, required=True, help='Path to folder with images')
     parser.add_argument('-P', '--preload', action='store_true', help='enable preload')
     parser.add_argument('-G', '--preload_on_gpu', action='store_true', help='enable preload to gpu')
-    # parser.add_argument('-v', '--verbose', type=int, default=0, help='verbose level')
+    parser.add_argument('-o', '--output', type=Path, default=None,
+                        help='Save results table to this CSV file (optional)')
+    parser.add_argument('--save_preds', type=Path, default=None,
+                        help='Save per-pair model predictions to this CSV (for rejection_curve.py)')
     args = parser.parse_args()
     test_markup = pd.read_csv(args.markup)
     preds_n_metrics = dict()
@@ -61,3 +64,17 @@ if __name__ == '__main__':
         new_metrics[model] = {new_name:preds_n_metrics[model]['metrics'][oldname] for oldname, new_name in metricnames2tablenames.items()}
     metric_table = pd.DataFrame.from_dict(new_metrics, orient='index')
     print(metric_table)
+
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        metric_table.to_csv(args.output)
+        print(f'\nSaved → {args.output}')
+
+    if args.save_preds:
+        preds_df = test_markup[['name', 'left', 'right', 'mos']].copy()
+        for model_name, entry in preds_n_metrics.items():
+            col = model_name.replace(' ', '_').replace('/', '_')
+            preds_df[col] = entry['predictions']
+        args.save_preds.parent.mkdir(parents=True, exist_ok=True)
+        preds_df.to_csv(args.save_preds, index=False)
+        print(f'Predictions saved → {args.save_preds}')

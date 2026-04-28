@@ -128,7 +128,7 @@ if __name__ == '__main__':
     if args.mlflow_uri:
         import mlflow
         mlflow.set_tracking_uri(args.mlflow_uri)
-        mlflow.set_experiment('DEAR training')
+        mlflow.set_experiment('REPID training')
         def logging_func(key, value, step):
             mlflow.log_metric(key=key.replace('(', '_').replace(')', '_'), value=value, step=step)
 

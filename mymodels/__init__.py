@@ -3,7 +3,12 @@ from torchvision import models as tmodels
 
 from .Siamese import Siamese
 from .StackedResNet import ResNetStack
-from .CLIP_finetune import CLIP_finetune
+try:
+    from .CLIP_finetune import CLIP_finetune
+    from .SiameseLIQE import SiameseLIQE
+    _clip_available = True
+except ModuleNotFoundError:
+    _clip_available = False
 from .StackedMobileNet import MobileNetStack
 from .Siamese_features import FeatureSiamese
 from .StackedMobileNetFeatures import FeatureMobileNetStack
@@ -12,8 +17,6 @@ from .SiameseMobileNet_old import MobileNetSiamese as MobileNetSiamese_old
 from .StackedMobileNet_old import MobileNetStack as MobileNetStack_old
 from .StackedConvNextV2 import ConvNeXtV2Stack
 from .ScoreModel import ScoreModel
-from .SiameseLIQE import SiameseLIQE
-
 
 def convnext_constructor(name):
     def constructor(name=name):
@@ -30,11 +33,12 @@ def siamese_convnext_constructor(name, pretrained=True):
 
 
 models = {
-    "clip_finetune": CLIP_finetune,
     "old_siamese_mobile_net": MobileNetSiamese_old,
     "old_stacked_mobile_net": MobileNetStack_old,
-    "siamese_LIQE": SiameseLIQE
 }
+if _clip_available:
+    models["clip_finetune"] = CLIP_finetune
+    models["siamese_LIQE"]  = SiameseLIQE
 
 for model in tmodels.list_models():
     if model.startswith('mobilenet'):
