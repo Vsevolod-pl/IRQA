@@ -218,6 +218,9 @@ if __name__ == "__main__":
     parser.add_argument('-d', '--dataset_path', type=Path, required=True, help='Path to folder with images')
     parser.add_argument('--lariqa_weights', type=Path, default=None,
                         help='Path to LARIQA .pt weights (omit to skip LARIQA)')
+    parser.add_argument('-P', '--preload', action='store_true', help='Preload images to RAM')
+    parser.add_argument('--output', type=Path, default=None,
+                        help='Save metrics table to this CSV file (optional)')
     args = parser.parse_args()
     test_markup = pd.read_csv(args.markup)
 
@@ -227,5 +230,18 @@ if __name__ == "__main__":
         device=args.device,
         lariqa_weights=args.lariqa_weights)
 
-    for name in preds_n_metrics:
-        print(name+': ', preds_n_metrics[name]['metrics'])
+    metricnames2tablenames = {
+        'Accuracy(0.5)': 'Accuracy',
+        'BT Spearman per scene': 'Spearman',
+        'BT Kendall per scene': 'Kendall',
+        'Top 1 accuracy': 'Top 1 accuracy',
+    }
+    rows = {}
+    for name, entry in preds_n_metrics.items():
+        print(name + ':', entry['metrics'])
+        rows[name] = {new: entry['metrics'][old] for old, new in metricnames2tablenames.items() if old in entry['metrics']}
+
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame.from_dict(rows, orient='index').to_csv(args.output)
+        print(f'Saved → {args.output}')

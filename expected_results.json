@@ -1,0 +1,117 @@
+{
+  "_source": "Tables 1–4 of arXiv:2512.05209 (REPID benchmark paper)",
+  "_metrics": {
+    "accuracy": "Fraction of pairs where model agrees with human majority vote",
+    "spearman": "Spearman ρ between predicted and ground-truth MOS per scene (BT-fitted)",
+    "kendall": "Kendall τ, same",
+    "top1": "Fraction of scenes where model picks the most-preferred style"
+  },
+  "_tolerance": 0.01,
+
+  "Table 1: Main benchmark — all models": {
+    "TV": {
+      "accuracy": 0.73, "spearman": 0.56, "kendall": 0.47, "top1": 0.50
+    },
+    "BRISQUE": {
+      "accuracy": 0.64, "spearman": 0.35, "kendall": 0.29, "top1": 0.35
+    },
+    "PIQE": {
+      "accuracy": 0.58, "spearman": 0.20, "kendall": 0.17, "top1": 0.27
+    },
+    "ARNIQA": {
+      "accuracy": 0.65, "spearman": 0.39, "kendall": 0.32, "top1": 0.38
+    },
+    "CLIP IQA": {
+      "accuracy": 0.68, "spearman": 0.45, "kendall": 0.38, "top1": 0.43
+    },
+    "LARIQA": {
+      "accuracy": 0.63, "spearman": 0.33, "kendall": 0.27, "top1": 0.32
+    },
+    "LIQE": {
+      "accuracy": 0.73, "spearman": 0.56, "kendall": 0.48, "top1": 0.48
+    },
+    "Linear Regression": {
+      "accuracy": 0.76, "spearman": 0.62, "kendall": 0.53, "top1": 0.52
+    },
+    "Random Forest": {
+      "accuracy": 0.74, "spearman": 0.60, "kendall": 0.51, "top1": 0.50
+    },
+    "SD Linear Regression": {
+      "accuracy": 0.71, "spearman": 0.49, "kendall": 0.42, "top1": 0.44
+    },
+    "Stacked Resnet152": {
+      "accuracy": 0.81, "spearman": 0.74, "kendall": 0.64, "top1": 0.57,
+      "_paper_name": "ResNet152_cc"
+    },
+    "Stacked Resnet50": {
+      "accuracy": 0.81, "spearman": 0.74, "kendall": 0.64, "top1": 0.57,
+      "_paper_name": "ResNet50_cc"
+    },
+    "Stacked MobileNetV3(L)": {
+      "accuracy": 0.81, "spearman": 0.75, "kendall": 0.65, "top1": 0.58,
+      "_paper_name": "MobileNetV3L_cc"
+    },
+    "Stacked MobileNetV2": {
+      "accuracy": 0.80, "spearman": 0.73, "kendall": 0.62, "top1": 0.56,
+      "_paper_name": "MobileNetV2_cc"
+    },
+    "Stacked ConvNextV2 Nano": {
+      "accuracy": 0.82, "spearman": 0.78, "kendall": 0.68, "top1": 0.61,
+      "_paper_name": "ConvNeXtV2_cc"
+    },
+    "Siamese Resnet152": {
+      "accuracy": 0.79, "spearman": 0.71, "kendall": 0.61, "top1": 0.53,
+      "_paper_name": "ResNet152_siam"
+    },
+    "Siamese Resnet50": {
+      "accuracy": 0.79, "spearman": 0.70, "kendall": 0.60, "top1": 0.52,
+      "_paper_name": "ResNet50_siam"
+    },
+    "Siamese MobileNetV3(L)": {
+      "accuracy": 0.79, "spearman": 0.71, "kendall": 0.61, "top1": 0.55,
+      "_paper_name": "MobileNetV3L_siam"
+    },
+    "Siamese MobileNetV2": {
+      "accuracy": 0.78, "spearman": 0.68, "kendall": 0.58, "top1": 0.53,
+      "_paper_name": "MobileNetV2_siam"
+    },
+    "Siamese ConvNextV2 Nano": {
+      "accuracy": 0.83, "spearman": 0.79, "kendall": 0.69, "top1": 0.61,
+      "_paper_name": "ConvNeXtV2_siam"
+    },
+    "Siamese CLIP ViT-B/32": {
+      "accuracy": 0.78, "spearman": 0.69, "kendall": 0.58, "top1": 0.53,
+      "_paper_name": "CLIP ViT-B/32_siam"
+    },
+    "Features Stacked Resnet152": {
+      "accuracy": 0.80, "spearman": 0.74, "kendall": 0.64, "top1": 0.57,
+      "_paper_name": "ResNet152_cc+feat"
+    },
+    "Features Stacked MobileNetV3(L)": {
+      "accuracy": 0.81, "spearman": 0.75, "kendall": 0.64, "top1": 0.56,
+      "_paper_name": "MobileNetV3L_cc+feat"
+    },
+    "Features Siamese Resnet152": {
+      "accuracy": 0.79, "spearman": 0.71, "kendall": 0.61, "top1": 0.54,
+      "_paper_name": "ResNet152_siam+feat"
+    },
+    "Features Siamese MobileNetV3(L)": {
+      "accuracy": 0.80, "spearman": 0.72, "kendall": 0.61, "top1": 0.55,
+      "_paper_name": "MobileNetV3L_siam+feat"
+    }
+  },
+
+  "Supplementary Table 1: BLIP accuracy": {
+    "macro_avg": {
+      "accuracy": 0.96,
+      "f1": 0.86
+    }
+  },
+
+  "Bootstrap human ceiling": {
+    "mean_accuracy": 0.896,
+    "std_accuracy": 0.004,
+    "mean_spearman": 0.919,
+    "std_spearman": 0.005
+  }
+}

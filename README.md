@@ -861,6 +861,49 @@ The raw annotation TSV format (Toloka-compatible) has columns:
 
 ---
 
+## Reproducibility
+
+The repository includes three tiers of reproducibility checks.
+
+### Tier 1 — CPU, no pretrained weights
+
+Downloads the dataset and verifies all preprocessing, simple-model training, SOTA metrics,
+analysis scripts, and BLIP accuracy (Supplementary Table 1). Runs on any CPU machine.
+
+```bash
+# Download the dataset first:
+huggingface-cli download vsevolodpl/REPID --repo-type dataset --local-dir ./repid_data
+
+# Then run:
+bash reproduce_cpu.sh ./repid_data
+```
+
+### Tier 2 — GPU, pretrained weights → Table 1
+
+Downloads pretrained weights from HuggingFace and verifies all 25 rows of Table 1 (±0.01).
+Requires a CUDA GPU.
+
+```bash
+# Download dataset + weights:
+huggingface-cli download vsevolodpl/REPID --repo-type dataset --local-dir ./repid_data
+huggingface-cli download vsevolodpl/REPID --repo-type model   --local-dir ./mymodels/weights/
+
+# Then run:
+bash reproduce_gpu.sh ./repid_data cuda:0
+```
+
+### Checking a results CSV against the paper
+
+`check_results.py` compares any CSV produced by `run_all.py --output` against the
+numbers in `expected_results.json` (extracted from paper Tables 1–4) and prints
+a pass/fail table:
+
+```bash
+python check_results.py --results results_table.csv --tol 0.01
+```
+
+---
+
 ## Citation
 
 ```bibtex

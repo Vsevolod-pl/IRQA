@@ -158,15 +158,32 @@ def eval_simple_models(data, path2linreg='./mymodels/weights/linreg.pkl',
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="evaluate")
     parser.add_argument('--markup', type=Path, required=True, help='Path to .csv processed markup file')
+    parser.add_argument('--weights_dir', type=Path, default=Path('./mymodels/weights'),
+                        help='Directory with linreg.pkl / rfmodel.pkl (default: ./mymodels/weights)')
+    parser.add_argument('--output', type=Path, default=None,
+                        help='Save metrics table to this CSV file (optional)')
 
     args = parser.parse_args()
     data = pd.read_csv(args.markup)
 
     preds_n_metrics = eval_simple_models(
         data,
-        path2linreg='./mymodels/weights/linreg.pkl',
-        path2rfmodel='./mymodels/weights/rfmodel.pkl',
-        path2lin_clf_std='./mymodels/weights/lin_clf_std.pkl')
+        path2linreg=str(args.weights_dir / 'linreg.pkl'),
+        path2rfmodel=str(args.weights_dir / 'rfmodel.pkl'),
+        path2lin_clf_std=str(args.weights_dir / 'lin_clf_std.pkl'))
 
-    for name in preds_n_metrics:
-        print(name+': ', preds_n_metrics[name]['metrics'])
+    metricnames2tablenames = {
+        'Accuracy(0.5)': 'Accuracy',
+        'BT Spearman per scene': 'Spearman',
+        'BT Kendall per scene': 'Kendall',
+        'Top 1 accuracy': 'Top 1 accuracy',
+    }
+    rows = {}
+    for name, entry in preds_n_metrics.items():
+        print(name + ':', entry['metrics'])
+        rows[name] = {new: entry['metrics'][old] for old, new in metricnames2tablenames.items() if old in entry['metrics']}
+
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame.from_dict(rows, orient='index').to_csv(args.output)
+        print(f'Saved → {args.output}')

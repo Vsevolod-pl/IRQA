@@ -4,22 +4,17 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-
 import os
+import json
 import clip
 import torch
 import pickle
-import mlflow
-import tempfile
 import argparse
-import traceback
 import numpy as np
 import pandas as pd
 from PIL import Image
-from scipy import stats
 from pathlib import Path
-from matplotlib import pyplot as plt
-from tqdm.auto import trange, tqdm
+from tqdm.auto import tqdm
 
 from utils import load_json, store_results, eval_metrics, from_logits
 
@@ -29,6 +24,57 @@ from torch.utils.data import Dataset, DataLoader
 from mymodels import models
 from NN_helper_functions import Tester
 from mydatasets import Adobe5kDataset, transform_adobe5k, load_img2batchfold
+
+DEFAULT_WEIGHTS_CONFIG = Path(__file__).parent.parent / 'mymodels' / 'weights.json'
+
+
+def resolve_path(path_str: str, metric: str = 'Spearmanr') -> Path:
+    """Resolve a weights entry to a concrete .pth path.
+
+    Supports:
+      - hf://username/repo/file.pth  — download from HuggingFace
+      - /local/dir/                  — directory of epoch checkpoints → pick best
+      - /local/file.pth              — direct file
+    """
+    if path_str.startswith('hf://'):
+        from huggingface_hub import hf_hub_download
+        # hf://username/repo/path/to/file.pth
+        rest = path_str[5:]               # username/repo/path/to/file.pth
+        parts = rest.split('/', 2)
+        repo_id = f'{parts[0]}/{parts[1]}'
+        filename = parts[2]
+        return Path(hf_hub_download(repo_id=repo_id, filename=filename))
+
+    p = Path(path_str)
+    if p.is_dir():
+        return Path(best_weights(str(p), metric=metric))
+    return p
+
+
+def load_weights_config(config_path: Path):
+    """Load weights.json and return (nn_weights_dict, clip_linreg_path).
+
+    nn_weights_dict: {display_name: (arch_key, resolved_pth_path)}
+    clip_linreg_path: Path | None
+    """
+    with open(config_path) as f:
+        cfg = json.load(f)
+
+    nn_weights = {}
+    clip_path = None
+
+    for name, entry in cfg.items():
+        if name.startswith('_'):
+            continue
+        if entry.get('path') is None:
+            continue
+        arch = entry['arch']
+        if arch == 'clip_linreg':
+            clip_path = resolve_path(entry['path'])
+        else:
+            nn_weights[name] = (arch, resolve_path(entry['path']))
+
+    return nn_weights, clip_path
 
 
 def load_metrics_from_folder(path):
@@ -158,47 +204,37 @@ def eval_clip_linreg(test_markup, linregweights, path2batchfold, preload=False, 
     
     return {'predictions': pred, 'metrics': metrics}
 
-modelweights = {
-    'Siamese Resnet50': ('siamese_resnet50', './mymodels/weights/siamese_resnet50.pth'),
-    'Siamese Resnet152': ('siamese_resnet152', './mymodels/weights/siamese_resnet152.pth'),
-    'Siamese MobileNetV2': ('old_siamese_mobile_net', './mymodels/weights/old_siamese_mobile_net.pth'),
-    'Siamese MobileNetV3(L)': ('siamese_mobilenet_v3_large', './mymodels/weights/siamese_mobilenet_v3_large.pth'),
-    'Stacked Resnet50': ('stacked_resnet50', './mymodels/weights/stacked_resnet50.pth'),
-    'Stacked Resnet152': ('stacked_resnet152', './mymodels/weights/stacked_resnet152.pth'),
-    'Stacked MobileNetV2': ('old_stacked_mobile_net', './mymodels/weights/old_stacked_mobile_net.pth'),
-    'Stacked MobileNetV3(L)': ('stacked_mobilenet_v3_large', './mymodels/weights/stacked_mobilenet_v3_large.pth'),
-    'Stacked ConvNextV2 Nano': ('stacked_convnextv2_nano', './mymodels/weights/stacked_convnextv2_nano.pth'),
-    'Siamese ConvNextV2 Nano': ('siamese_convnextv2_nano', './mymodels/weights/siamese_convnextv2_nano.pth'),
-    'Features Stacked MobileNetV3(L)': ('features_stacked_mobilenet_v3_large', './mymodels/weights/features_stacked_mobilenet_v3_large.pth'),
-    'Features Stacked Resnet152': ('features_stacked_resnet152', './mymodels/weights/features_stacked_resnet152.pth'),
-    'Features Siamese MobileNetV3(L)': ('features_siamese_mobilenet_v3_large', './mymodels/weights/features_siamese_mobilenet_v3_large.pth'),
-    'Features Siamese Resnet152': ('features_siamese_resnet152', './mymodels/weights/features_siamese_resnet152.pth')
-}
-
-
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="evaluate")
-    parser.add_argument('--device', type=str, default='cuda:0', help='Device to use (e.g., cuda:0, cpu)')
-    parser.add_argument('--markup', type=Path, required=True, help='Path to .csv processed markup file')
-    parser.add_argument('-d', '--dataset_path', type=Path, required=True, help='Path to folder with images')
-    parser.add_argument('-P', '--preload', action='store_true', help='enable preload')
-    parser.add_argument('-G', '--preload_on_gpu', action='store_true', help='enable preload to gpu')
-    # parser.add_argument('-v', '--verbose', type=int, default=0, help='verbose level')
+    parser.add_argument('--device', type=str, default='cuda:0')
+    parser.add_argument('--markup', type=Path, required=True)
+    parser.add_argument('-d', '--dataset_path', type=Path, required=True)
+    parser.add_argument('-P', '--preload', action='store_true')
+    parser.add_argument('--weights_config', type=Path, default=DEFAULT_WEIGHTS_CONFIG,
+                        help='Path to weights.json (default: mymodels/weights.json)')
     args = parser.parse_args()
-    test_markup = pd.read_csv(args.markup)
 
-    preds_n_metrics = eval_models(
-        test_markup,
-        modelweights,
-        path2batchfold=args.dataset_path,
-        preload=args.preload,
-        device=args.device)
-    preds_n_metrics['Siamese CLIP ViT-B/32'] = eval_clip_linreg(
-        test_markup,
-        './mymodels/weights/clip_linreg.pkl',
-        path2batchfold=args.dataset_path,
-        preload=args.preload,
-        device=args.device)
+    test_markup = pd.read_csv(args.markup)
+    modelweights, clip_linreg_path = load_weights_config(args.weights_config)
+
+    print(f'Loaded {len(modelweights)} models from {args.weights_config}')
+    if modelweights:
+        preds_n_metrics = eval_models(
+            test_markup,
+            modelweights,
+            path2batchfold=args.dataset_path,
+            preload=args.preload,
+            device=args.device)
+    else:
+        preds_n_metrics = {}
+
+    if clip_linreg_path is not None:
+        preds_n_metrics['Siamese CLIP ViT-B/32'] = eval_clip_linreg(
+            test_markup,
+            str(clip_linreg_path),
+            path2batchfold=args.dataset_path,
+            preload=args.preload,
+            device=args.device)
 
     for name in preds_n_metrics:
-        print(preds_n_metrics[name]['metrics'])
+        print(name + ':', preds_n_metrics[name]['metrics'])

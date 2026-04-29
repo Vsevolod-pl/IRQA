@@ -6,7 +6,7 @@ import argparse
 import pandas as pd
 from pathlib import Path
 
-from eval_nn_models import modelweights, eval_models, eval_clip_linreg
+from eval_nn_models import load_weights_config, eval_models, eval_clip_linreg, DEFAULT_WEIGHTS_CONFIG
 from eval_simple_models import eval_simple_models
 from eval_sota_metrics import eval_iqa_metrics
 
@@ -21,21 +21,30 @@ if __name__ == '__main__':
                         help='Save results table to this CSV file (optional)')
     parser.add_argument('--save_preds', type=Path, default=None,
                         help='Save per-pair model predictions to this CSV (for rejection_curve.py)')
+    parser.add_argument('--weights_config', type=Path, default=DEFAULT_WEIGHTS_CONFIG,
+                        help='Path to weights.json')
     args = parser.parse_args()
+
+    modelweights, clip_linreg_path = load_weights_config(args.weights_config)
+
     test_markup = pd.read_csv(args.markup)
     preds_n_metrics = dict()
-    preds_n_metrics = eval_models(
-        test_markup,
-        modelweights,
-        path2batchfold=args.dataset_path,
-        preload=args.preload,
-        device=args.device)
-    preds_n_metrics['Siamese CLIP ViT-B/32'] = eval_clip_linreg(
-        test_markup,
-        './mymodels/weights/clip_linreg.pkl',
-        path2batchfold=args.dataset_path,
-        preload=args.preload,
-        device=args.device)
+
+    if modelweights:
+        preds_n_metrics = eval_models(
+            test_markup,
+            modelweights,
+            path2batchfold=args.dataset_path,
+            preload=args.preload,
+            device=args.device)
+
+    if clip_linreg_path is not None:
+        preds_n_metrics['Siamese CLIP ViT-B/32'] = eval_clip_linreg(
+            test_markup,
+            str(clip_linreg_path),
+            path2batchfold=args.dataset_path,
+            preload=args.preload,
+            device=args.device)
 
     simple_preds_n_metrics = eval_simple_models(
         test_markup,

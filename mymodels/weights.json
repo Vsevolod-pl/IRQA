@@ -1,0 +1,22 @@
+{
+  "_format": "path = директория с чекпоинтами (best_weights выберет лучший) | .pth файл | hf://username/repo/file.pth",
+
+  "Siamese MobileNetV3(L)":          {"arch": "siamese_mobilenet_v3_large",          "path": "/app/weights_raw/memorably_interludes_siamese_mobilenet_v3_large"},
+  "Siamese MobileNetV2":              {"arch": "old_siamese_mobile_net",               "path": "/app/weights_raw/memorably_interludes_old_siamese_mobile_net"},
+  "Siamese ConvNextV2 Nano":          {"arch": "siamese_convnextv2_nano_3407_augs",    "path": "/app/weights_raw/memorably_interludes_siamese_convnextv2_nano_3407_augs"},
+  "Siamese Resnet152":                {"arch": "siamese_resnet152",                    "path": null},
+  "Siamese Resnet50":                 {"arch": "siamese_resnet50",                     "path": null},
+
+  "Stacked MobileNetV3(L)":          {"arch": "stacked_mobilenet_v3_large",           "path": "/app/weights_raw/memorably_interludes_stacked_mobilenet_v3_large"},
+  "Stacked MobileNetV2":              {"arch": "old_stacked_mobile_net",               "path": "/app/weights_raw/memorably_interludes_stacked_mobile_net"},
+  "Stacked ConvNextV2 Nano":          {"arch": "stacked_convnextv2_nano_3407_augs",    "path": "/app/weights_raw/memorably_interludes_stacked_convnextv2_nano_3407_augs"},
+  "Stacked Resnet152":                {"arch": "stacked_resnet152",                    "path": "/app/weights_raw/memorably_interludes_stacked_resnet152"},
+  "Stacked Resnet50":                 {"arch": "stacked_resnet50",                     "path": null},
+
+  "Features Siamese MobileNetV3(L)": {"arch": "features_siamese_mobilenet_v3_large",  "path": "/app/weights_raw/memorably_interludes_features_siamese_mobilenet_v3_large"},
+  "Features Siamese Resnet152":       {"arch": "features_siamese_resnet152",           "path": "/app/weights_raw/memorably_interludes_features_siamese_resnet152"},
+  "Features Stacked MobileNetV3(L)": {"arch": "features_stacked_mobilenet_v3_large",  "path": "/app/weights_raw/memorably_interludes_features_stacked_mobilenet_v3_large"},
+  "Features Stacked Resnet152":       {"arch": "features_stacked_resnet152",           "path": "/app/weights_raw/memorably_interludes_features_stacked_resnet152"},
+
+  "Siamese CLIP ViT-B/32":            {"arch": "clip_linreg",                          "path": null}
+}
